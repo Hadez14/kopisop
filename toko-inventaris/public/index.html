@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kopi Senja — Manajemen Inventaris, Kasir & Omzet Coffee Shop</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white transition"></div>
+
+  <!-- LOGIN SCREEN -->
+  <div id="loginView" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 space-y-6">
+      <div class="text-center space-y-1">
+        <div class="w-12 h-12 rounded-xl bg-amber-700 text-white font-bold text-2xl flex items-center justify-center mx-auto shadow">☕</div>
+        <h1 class="text-2xl font-bold text-slate-900">Kopi Senja POS</h1>
+        <p class="text-sm text-slate-500">Sistem Manajemen Inventaris, Kasir & Omzet Coffee Shop</p>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Email atau Username</label>
+          <input id="loginIdentifier" type="text" required placeholder="admin atau kasir" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Password</label>
+          <div class="relative">
+            <input id="loginPassword" type="password" required placeholder="Masukkan password" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm pr-16 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            <button type="button" onclick="togglePassword()" id="togglePwdBtn" class="absolute right-3 top-2.5 text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer">Lihat</button>
+          </div>
+        </div>
+        <p id="loginError" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5"></p>
+        <button type="submit" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-sm transition cursor-pointer">Masuk ke Aplikasi</button>
+      </form>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600 space-y-1">
+        <p class="font-semibold text-slate-700">Akun Demo Pengujian:</p>
+        <p>• Admin: <code class="bg-white px-1.5 py-0.5 rounded border">admin</code> / <code class="bg-white px-1.5 py-0.5 rounded border">admin123</code></p>
+        <p>• Kasir: <code class="bg-white px-1.5 py-0.5 rounded border">kasir</code> / <code class="bg-white px-1.5 py-0.5 rounded border">kasir123</code></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP LAYOUT -->
+  <div id="appView" class="hidden min-h-screen flex">
+
+    <!-- SIDEBAR (Desktop) -->
+    <aside class="no-print w-64 bg-slate-900 text-slate-300 flex-shrink-0 hidden md:flex flex-col">
+      <div class="p-5 border-b border-slate-800 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-amber-700 text-white font-bold flex items-center justify-center">☕</div>
+        <div>
+          <h2 id="sidebarStoreName" class="font-bold text-white text-sm leading-tight">Kopi Senja Nusantara</h2>
+          <p id="sidebarUserRole" class="text-[11px] text-amber-400 uppercase font-semibold"></p>
+        </div>
+      </div>
+
+      <nav id="navMenu" class="flex-1 p-3 space-y-1 overflow-y-auto text-sm"></nav>
+
+      <div class="p-3 border-t border-slate-800">
+        <button onclick="handleLogout()" class="w-full py-2 px-3 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 text-xs font-semibold text-left transition cursor-pointer">
+          🚪 Logout
+        </button>
+      </div>
+    </aside>
+
+    <!-- CONTENT AREA -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Mobile Topbar -->
+      <header class="no-print md:hidden bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
+        <span class="font-bold text-sm">☕ Kopi Senja Nusantara</span>
+        <div class="flex items-center gap-2">
+          <select id="mobileNav" onchange="navigate(this.value)" class="bg-slate-800 text-white text-xs rounded px-2 py-1.5 border border-slate-700"></select>
+          <button onclick="handleLogout()" class="text-xs bg-red-600 px-2.5 py-1.5 rounded">Logout</button>
+        </div>
+      </header>
+
+      <main id="mainContent" class="flex-1 p-4 md:p-6 max-w-7xl w-full mx-auto space-y-6"></main>
+    </div>
+  </div>
+
+  <!-- GENERIC MODAL -->
+  <div id="modalBackdrop" class="hidden fixed inset-0 bg-slate-900/50 z-40 flex items-center justify-center p-4">
+    <div id="modalBox" class="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"></div>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let currentPage = 'dashboard';
+    let chartInstance = null;
+    let posCart = [];
+
+    const rp = (n) => 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+    const fmtDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+
+    function toast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white ${isError ? 'bg-red-600' : 'bg-emerald-600'}`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3500);
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+        ...opts,
+      });
+      if (res.status === 401 && !url.includes('/auth/login')) {
+        showLogin();
+        throw new Error('Sesi berakhir');
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Terjadi kesalahan');
+      return data;
+    }
+
+    function togglePassword() {
+      const inp = document.getElementById('loginPassword');
+      const btn = document.getElementById('togglePwdBtn');
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        btn.textContent = 'Sembunyikan';
+      } else {
+        inp.type = 'password';
+        btn.textContent = 'Lihat';
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('loginError');
+      errEl.classList.add('hidden');
+      try {
+        const res = await api('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            identifier: document.getElementById('loginIdentifier').value,
+            password: document.getElementById('loginPassword').value,
+          }),
+        });
+        currentUser = res.user;
+        showApp();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    async function handleLogout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      currentUser = null;
+      showLogin();
+    }
+
+    function showLogin() {
+      document.getElementById('loginView').classList.remove('hidden');
+      document.getElementById('appView').classList.add('hidden');
+    }
+
+    function showApp() {
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('appView').classList.remove('hidden');
+      document.getElementById('sidebarUserRole').textContent = `${currentUser.name} (${currentUser.role})`;
+      buildMenu();
+      navigate('dashboard');
+    }
+
+    function buildMenu() {
+      const isAdmin = currentUser.role === 'admin';
+      const items = [
+        { id: 'dashboard', label: '📊 Dashboard', show: true },
+        { id: 'kasir', label: '🛒 Penjualan / Kasir', show: true },
+        { id: 'riwayat_penjualan', label: '🧾 Riwayat Penjualan', show: true },
+        { id: 'barang', label: '📦 Data Menu & Barang', show: true },
+        { id: 'bahan_baku', label: '🫘 Bahan Baku Kopi', show: true },
+        { id: 'kategori', label: '🏷️ Kategori', show: isAdmin },
+        { id: 'pembelian', label: '📥 Barang Masuk / Beli', show: isAdmin },
+        { id: 'pengeluaran', label: '💸 Pengeluaran Toko', show: isAdmin },
+        { id: 'laporan_omzet', label: '📈 Laporan Omzet', show: true },
+        { id: 'laporan_keuangan', label: '💰 Laporan Keuangan', show: isAdmin },
+        { id: 'riwayat_stok', label: '📋 Riwayat Stok', show: true },
+        { id: 'pemasok', label: '🚚 Pemasok', show: isAdmin },
+        { id: 'pengguna', label: '👥 Pengguna', show: isAdmin },
+        { id: 'pengaturan', label: '⚙️ Pengaturan', show: isAdmin },
+      ].filter((i) => i.show);
+
+      document.getElementById('navMenu').innerHTML = items
+        .map(
+          (i) => `<button onclick="navigate('${i.id}')" id="nav-${i.id}" class="w-full text-left px-3 py-2 rounded-lg transition cursor-pointer ${
+            currentPage === i.id ? 'bg-blue-600 text-white font-semibold' : 'hover:bg-slate-800 text-slate-300'
+          }">${i.label}</button>`
+        )
+        .join('');
+
+      document.getElementById('mobileNav').innerHTML = items
+        .map((i) => `<option value="${i.id}" ${currentPage === i.id ? 'selected' : ''}>${i.label}</option>`)
+        .join('');
+    }
+
+    function navigate(page) {
+      currentPage = page;
+      buildMenu();
+      const map = {
+        dashboard: renderDashboard,
+        barang: renderBarang,
+        bahan_baku: renderBahanBaku,
+        kategori: renderKategori,
+        pembelian: renderPembelian,
+        kasir: renderKasir,
+        riwayat_penjualan: renderRiwayatPenjualan,
+        pengeluaran: renderPengeluaran,
+        laporan_omzet: renderLaporanOmzet,
+        laporan_keuangan: renderLaporanKeuangan,
+        riwayat_stok: renderRiwayatStok,
+        pemasok: renderPemasok,
+        pengguna: renderPengguna,
+        pengaturan: renderPengaturan,
+      };
+      (map[page] || renderDashboard)();
+    }
+
+    function openModal(html) {
+      document.getElementById('modalBox').innerHTML = html;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 1. DASHBOARD
+    // =========================================================================
+    async function renderDashboard() {
+      const data = await api('/api/dashboard');
+      const c = data.cards;
+      document.getElementById('mainContent').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h1 class="text-xl font-bold text-slate-900">Dashboard Utama</h1>
+          <span class="text-xs bg-blue-100 text-blue-700 px-3 py-1 rounded-full font-semibold">Periode: ${data.month}</span>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-4 rounded-xl border border-slate-200"><p class="text-xs text-slate-500">Total Jenis Barang</p><p class="text-2xl font-bold mt-1">${c.total_types}</p></div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200"><p class="text-xs text-slate-500">Total Unit Stok</p><p class="text-2xl font-bold mt-1">${c.total_units}</p></div>
+          <div class="bg-white p-4 rounded-xl border border-amber-200 bg-amber-50/40"><p class="text-xs text-amber-700">Stok Menipis</p><p class="text-2xl font-bold text-amber-600 mt-1">${c.low_stock_count}</p></div>
+          <div class="bg-white p-4 rounded-xl border border-red-200 bg-red-50/40"><p class="text-xs text-red-700">Stok Habis</p><p class="text-2xl font-bold text-red-600 mt-1">${c.out_of_stock_count}</p></div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200"><p class="text-xs text-slate-500">Omzet Hari Ini</p><p class="text-xl font-bold text-emerald-600 mt-1">${rp(c.omzet_hari_ini)}</p></div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200"><p class="text-xs text-slate-500">Omzet Bulan Ini</p><p class="text-xl font-bold text-blue-600 mt-1">${rp(c.omzet_bulan_ini)}</p></div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200"><p class="text-xs text-slate-500">Pengeluaran Bulan Ini</p><p class="text-xl font-bold text-rose-600 mt-1">${rp(c.pengeluaran_bulan_ini)}</p></div>
+          <div class="bg-white p-4 rounded-xl border border-slate-200"><p class="text-xs text-slate-500">Estimasi Laba Bersih</p><p class="text-xl font-bold text-indigo-600 mt-1">${rp(c.estimasi_laba_bersih)}</p></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200">
+            <h2 class="text-sm font-bold text-slate-800 mb-3">Grafik Perbandingan Omzet & Pengeluaran (6 Bulan)</h2>
+            <canvas id="dashChart" height="120"></canvas>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
+            <h2 class="text-sm font-bold text-slate-800">Peringatan Stok Menipis / Habis</h2>
+            <div class="space-y-2 text-xs">
+              ${data.low_stock_products.map(p => `
+                <div class="flex justify-between items-center p-2 rounded bg-slate-50 border">
+                  <div><p class="font-semibold">${p.name}</p><p class="text-slate-400">${p.sku}</p></div>
+                  <span class="px-2 py-0.5 rounded font-bold ${p.stock === 0 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}">${p.stock} ${p.unit}</span>
+                </div>
+              `).join('') || '<p class="text-slate-400">Semua stok aman.</p>'}
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
+            <h2 class="text-sm font-bold text-slate-800">Transaksi Penjualan Terbaru</h2>
+            <div class="space-y-2 text-xs">
+              ${data.recent_sales.map(s => `
+                <div class="flex justify-between p-2 border-b">
+                  <span><b>${s.invoice_number}</b> (${s.cashier_name})</span>
+                  <span class="font-bold text-emerald-600">${rp(s.total_amount)}</span>
+                </div>
+              `).join('') || '<p class="text-slate-400">Belum ada transaksi.</p>'}
+            </div>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
+            <h2 class="text-sm font-bold text-slate-800">Aktivitas Terakhir</h2>
+            <div class="space-y-2 text-xs">
+              ${data.recent_activities.map(a => `
+                <div class="p-2 border-b text-slate-600"><b class="text-slate-800">${a.user_name}</b>: ${a.details}</div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      const ctx = document.getElementById('dashChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: data.chart_monthly.map(x => x.month),
+          datasets: [
+            { label: 'Omzet', data: data.chart_monthly.map(x => x.omzet), backgroundColor: '#2563eb' },
+            { label: 'Pengeluaran', data: data.chart_monthly.map(x => x.pengeluaran), backgroundColor: '#e11d48' }
+          ]
+        }
+      });
+    }
+
+    // =========================================================================
+    // 2. DATA BARANG
+    // =========================================================================
+    async function renderBarang() {
+      const [prods, cats] = await Promise.all([api('/api/products'), api('/api/categories')]);
+      const isAdmin = currentUser.role === 'admin';
+
+      document.getElementById('mainContent').innerHTML = `
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <h1 class="text-xl font-bold">Data Barang / Inventaris</h1>
+          <div class="flex gap-2">
+            ${isAdmin ? `<button onclick="showAddProductModal()" class="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg font-medium cursor-pointer">+ Tambah Barang</button>` : ''}
+          </div>
+        </div>
+        <div class="bg-white p-4 rounded-xl border flex flex-wrap gap-3">
+          <input id="prodSearch" oninput="filterBarang()" placeholder="Cari nama atau SKU..." class="flex-1 min-w-[200px] px-3 py-2 border rounded-lg text-sm" />
+          <select id="prodCat" onchange="filterBarang()" class="px-3 py-2 border rounded-lg text-sm bg-white">
+            <option value="">Semua Kategori</option>
+            ${cats.data.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
+          </select>
+          <select id="prodStatus" onchange="filterBarang()" class="px-3 py-2 border rounded-lg text-sm bg-white">
+            <option value="">Semua Status</option>
+            <option value="tersedia">Tersedia</option>
+            <option value="menipis">Stok Menipis</option>
+            <option value="habis">Habis</option>
+          </select>
+        </div>
+        <div class="bg-white rounded-xl border overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-100 text-slate-600 uppercase border-b">
+              <tr>
+                <th class="p-3">SKU</th><th class="p-3">Nama Barang</th><th class="p-3">Kategori</th>
+                <th class="p-3">Harga Beli</th><th class="p-3">Harga Jual</th><th class="p-3">Stok</th>
+                <th class="p-3">Nilai Persediaan</th><th class="p-3">Status</th>
+                ${isAdmin ? '<th class="p-3 text-right">Aksi</th>' : ''}
+              </tr>
+            </thead>
+            <tbody id="prodTableBody" class="divide-y"></tbody>
+          </table>
+        </div>
+      `;
+      window._cats = cats.data;
+      renderBarangRows(prods.data);
+    }
+
+    async function filterBarang() {
+      const q = document.getElementById('prodSearch').value;
+      const cat = document.getElementById('prodCat').value;
+      const st = document.getElementById('prodStatus').value;
+      const res = await api(`/api/products?q=${encodeURIComponent(q)}&category_id=${cat}&status=${st}`);
+      renderBarangRows(res.data);
+    }
+
+    function renderBarangRows(list) {
+      const isAdmin = currentUser.role === 'admin';
+      const badge = (s) => s === 'habis' ? 'bg-red-100 text-red-700' : s === 'menipis' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700';
+      document.getElementById('prodTableBody').innerHTML = list.map(p => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 font-mono">${p.sku}</td>
+          <td class="p-3 font-semibold">${p.name}</td>
+          <td class="p-3">${p.category_name}</td>
+          <td class="p-3">${rp(p.buy_price)}</td>
+          <td class="p-3">${rp(p.sell_price)}</td>
+          <td class="p-3 font-bold">${p.stock} ${p.unit}</td>
+          <td class="p-3">${rp(p.inventory_value)}</td>
+          <td class="p-3"><span class="px-2 py-0.5 rounded-full font-semibold ${badge(p.stock_status)}">${p.stock_status}</span></td>
+          ${isAdmin ? `<td class="p-3 text-right space-x-2">
+            <button onclick="adjustStockPrompt(${p.id}, '${p.name}', ${p.stock})" class="text-blue-600 hover:underline cursor-pointer">Sesuaikan Stok</button>
+            <button onclick="archiveProd(${p.id})" class="text-red-600 hover:underline cursor-pointer">Arsip</button>
+          </td>` : ''}
+        </tr>
+      `).join('');
+    }
+
+    function showAddProductModal() {
+      openModal(`
+        <h3 class="text-lg font-bold">Tambah Barang Baru</h3>
+        <form onsubmit="submitProduct(event)" class="space-y-3 text-sm">
+          <input id="pSku" required placeholder="Kode SKU (cth: BRG-005)" class="w-full px-3 py-2 border rounded-lg" />
+          <input id="pName" required placeholder="Nama Barang" class="w-full px-3 py-2 border rounded-lg" />
+          <select id="pCat" class="w-full px-3 py-2 border rounded-lg bg-white">
+            ${(window._cats || []).map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
+          </select>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="pUnit" value="pcs" placeholder="Satuan" class="px-3 py-2 border rounded-lg" />
+            <input id="pMin" type="number" value="5" placeholder="Min Stok" class="px-3 py-2 border rounded-lg" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input id="pBuy" type="number" step="100000" min="0" required placeholder="Harga Beli" class="px-3 py-2 border rounded-lg" />
+            <input id="pSell" type="number" step="100000" min="0" required placeholder="Harga Jual" class="px-3 py-2 border rounded-lg" />
+            <input id="pStock" type="number" value="0" placeholder="Stok Awal" class="px-3 py-2 border rounded-lg" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 border rounded-lg">Batal</button>
+            <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg">Simpan</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function submitProduct(e) {
+      e.preventDefault();
+      try {
+        await api('/api/products', {
+          method: 'POST',
+          body: JSON.stringify({
+            sku: document.getElementById('pSku').value,
+            name: document.getElementById('pName').value,
+            category_id: document.getElementById('pCat').value,
+            unit: document.getElementById('pUnit').value,
+            min_stock: document.getElementById('pMin').value,
+            buy_price: document.getElementById('pBuy').value,
+            sell_price: document.getElementById('pSell').value,
+            stock: document.getElementById('pStock').value,
+          })
+        });
+        toast('Barang berhasil ditambahkan');
+        closeModal();
+        renderBarang();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function adjustStockPrompt(id, name, current) {
+      const val = prompt(`Stok saat ini untuk "${name}" adalah ${current}. Masukkan jumlah stok baru:`);
+      if (val === null) return;
+      const reason = prompt('Alasan penyesuaian stok (wajib):');
+      if (!reason) return;
+      try {
+        await api(`/api/products/${id}/adjust-stock`, { method: 'POST', body: JSON.stringify({ new_stock: Number(val), reason }) });
+        toast('Stok berhasil disesuaikan');
+        renderBarang();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function archiveProd(id) {
+      if (!confirm('Arsipkan barang ini?')) return;
+      await api(`/api/products/${id}/archive`, { method: 'PATCH' });
+      toast('Barang diarsipkan');
+      renderBarang();
+    }
+
+    // =========================================================================
+    // 3. KASIR / PENJUALAN
+    // =========================================================================
+    async function renderKasir() {
+      const prods = await api('/api/products');
+      window._posProducts = prods.data.filter(p => p.stock > 0);
+      document.getElementById('mainContent').innerHTML = `
+        <h1 class="text-xl font-bold">Penjualan / Kasir</h1>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white p-4 rounded-xl border space-y-3">
+            <input id="posSearch" oninput="renderPosGrid()" placeholder="Cari barang berdasarkan nama atau SKU..." class="w-full px-3 py-2 border rounded-lg text-sm" />
+            <div id="posGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[60vh] overflow-y-auto"></div>
+          </div>
+          <div class="bg-white p-4 rounded-xl border space-y-4">
+            <h2 class="font-bold text-sm border-b pb-2">Keranjang Belanja</h2>
+            <div id="posCartList" class="space-y-2 text-xs max-h-60 overflow-y-auto"></div>
+            <div class="border-t pt-3 space-y-2 text-sm">
+              <div class="flex justify-between"><span>Subtotal</span><b id="posSub">Rp0</b></div>
+              <div class="flex justify-between items-center"><span>Diskon (Rp)</span><input id="posDisc" type="number" step="100000" min="0" value="0" oninput="updateCartTotals()" class="w-28 px-2 py-1 border rounded text-right" /></div>
+              <div class="flex justify-between text-base font-bold text-blue-700"><span>Total</span><span id="posTotal">Rp0</span></div>
+              <select id="posMethod" class="w-full px-3 py-2 border rounded-lg text-sm bg-white">
+                <option value="tunai">Tunai</option><option value="qris">QRIS</option><option value="transfer">Transfer Bank</option>
+              </select>
+              <div>
+                <label class="text-xs text-slate-500">Uang Diterima (Rp)</label>
+                <input id="posPaid" type="number" step="100000" min="0" value="0" oninput="updateCartTotals()" class="w-full px-3 py-2 border rounded-lg text-sm font-bold" />
+              </div>
+              <div class="flex justify-between text-sm"><span>Kembalian</span><b id="posChange" class="text-emerald-600">Rp0</b></div>
+              <button onclick="checkoutSale()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg cursor-pointer">Proses Pembayaran</button>
+            </div>
+          </div>
+        </div>
+      `;
+      renderPosGrid();
+      renderPosCart();
+    }
+
+    function renderPosGrid() {
+      const q = (document.getElementById('posSearch')?.value || '').toLowerCase();
+      const list = (window._posProducts || []).filter(p => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q));
+      document.getElementById('posGrid').innerHTML = list.map(p => `
+        <div class="p-3 border rounded-lg flex justify-between items-center hover:border-blue-400">
+          <div>
+            <p class="font-semibold text-sm">${p.name}</p>
+            <p class="text-xs text-slate-500">${p.sku} • Stok: <b>${p.stock}</b></p>
+            <p class="text-xs font-bold text-blue-600 mt-1">${rp(p.sell_price)}</p>
+          </div>
+          <button onclick="addToCart(${p.id})" class="px-3 py-1.5 bg-blue-600 text-white text-xs rounded-lg cursor-pointer">+ Tambah</button>
+        </div>
+      `).join('') || '<p class="text-xs text-slate-400">Barang tidak ditemukan / stok habis.</p>';
+    }
+
+    function addToCart(pid) {
+      const p = window._posProducts.find(x => x.id === pid);
+      if (!p) return;
+      const existing = posCart.find(c => c.product_id === pid);
+      if (existing) {
+        if (existing.quantity >= p.stock) return toast('Stok tidak mencukupi!', true);
+        existing.quantity++;
+      } else {
+        posCart.push({ product_id: p.id, name: p.name, sell_price: p.sell_price, max: p.stock, quantity: 1 });
+      }
+      renderPosCart();
+    }
+
+    function renderPosCart() {
+      document.getElementById('posCartList').innerHTML = posCart.map((c, i) => `
+        <div class="flex justify-between items-center p-2 bg-slate-50 rounded border">
+          <div><p class="font-semibold">${c.name}</p><p class="text-slate-500">${rp(c.sell_price)} x ${c.quantity}</p></div>
+          <div class="flex items-center gap-1">
+            <button onclick="posCart[${i}].quantity--; if(posCart[${i}].quantity<=0) posCart.splice(${i},1); renderPosCart();" class="px-2 py-0.5 bg-slate-200 rounded">-</button>
+            <button onclick="if(posCart[${i}].quantity < posCart[${i}].max){posCart[${i}].quantity++; renderPosCart();} else toast('Maksimal stok', true)" class="px-2 py-0.5 bg-slate-200 rounded">+</button>
+          </div>
+        </div>
+      `).join('') || '<p class="text-slate-400">Keranjang kosong.</p>';
+      updateCartTotals();
+    }
+
+    function updateCartTotals() {
+      const sub = posCart.reduce((a, c) => a + c.sell_price * c.quantity, 0);
+      const disc = Number(document.getElementById('posDisc')?.value || 0);
+      const total = Math.max(0, sub - disc);
+      const paid = Number(document.getElementById('posPaid')?.value || 0);
+      document.getElementById('posSub').textContent = rp(sub);
+      document.getElementById('posTotal').textContent = rp(total);
+      document.getElementById('posChange').textContent = rp(Math.max(0, paid - total));
+    }
+
+    async function checkoutSale() {
+      if (posCart.length === 0) return toast('Keranjang masih kosong', true);
+      try {
+        const res = await api('/api/sales', {
+          method: 'POST',
+          body: JSON.stringify({
+            items: posCart.map(c => ({ product_id: c.product_id, quantity: c.quantity })),
+            discount: Number(document.getElementById('posDisc').value || 0),
+            paid_amount: Number(document.getElementById('posPaid').value || 0),
+            payment_method: document.getElementById('posMethod').value,
+          })
+        });
+        toast(`Transaksi ${res.data.invoice_number} berhasil! Kembalian: ${rp(res.data.change_amount)}`);
+        posCart = [];
+        renderKasir();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    // =========================================================================
+    // 4. RIWAYAT PENJUALAN & RETUR
+    // =========================================================================
+    async function renderRiwayatPenjualan() {
+      const res = await api('/api/sales');
+      const isAdmin = currentUser.role === 'admin';
+      document.getElementById('mainContent').innerHTML = `
+        <h1 class="text-xl font-bold">Riwayat Penjualan</h1>
+        <div class="bg-white rounded-xl border overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-100 uppercase border-b">
+              <tr><th class="p-3">No. Transaksi</th><th class="p-3">Tanggal</th><th class="p-3">Kasir</th><th class="p-3">Metode</th><th class="p-3">Total</th><th class="p-3">Status</th>${isAdmin ? '<th class="p-3 text-right">Aksi</th>' : ''}</tr>
+            </thead>
+            <tbody class="divide-y">
+              ${res.data.map(s => `
+                <tr>
+                  <td class="p-3 font-mono font-bold">${s.invoice_number}</td>
+                  <td class="p-3">${fmtDate(s.sale_date)}</td>
+                  <td class="p-3">${s.cashier_name}</td>
+                  <td class="p-3 uppercase">${s.payment_method}</td>
+                  <td class="p-3 font-bold">${rp(s.total_amount)}</td>
+                  <td class="p-3"><span class="px-2 py-0.5 rounded-full font-semibold ${s.status === 'selesai' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">${s.status}</span></td>
+                  ${isAdmin ? `<td class="p-3 text-right">${s.status === 'selesai' ? `<button onclick="returnSale(${s.id})" class="text-red-600 hover:underline cursor-pointer">Retur / Batalkan</button>` : '-'}</td>` : ''}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function returnSale(id) {
+      const reason = prompt('Masukkan alasan retur / pembatalan transaksi:');
+      if (!reason) return;
+      try {
+        await api(`/api/sales/${id}/return`, { method: 'POST', body: JSON.stringify({ return_type: 'retur', reason }) });
+        toast('Transaksi diretur & stok dikembalikan');
+        renderRiwayatPenjualan();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    // =========================================================================
+    // 5. KATEGORI, PEMBELIAN, PENGELUARAN, LAPORAN, STOK, PEMASOK, PENGGUNA, PENGATURAN
+    // =========================================================================
+    async function renderKategori() {
+      const res = await api('/api/categories');
+      document.getElementById('mainContent').innerHTML = `
+        <h1 class="text-xl font-bold">Kategori Barang</h1>
+        <form onsubmit="addCat(event)" class="bg-white p-4 rounded-xl border flex gap-2">
+          <input id="catName" required placeholder="Nama kategori baru..." class="flex-1 px-3 py-2 border rounded-lg text-sm" />
+          <button class="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg cursor-pointer">Tambah</button>
+        </form>
+        <div class="bg-white rounded-xl border divide-y">
+          ${res.data.map(c => `<div class="p-3 flex justify-between items-center text-sm"><span>${c.name}</span><button onclick="delCat(${c.id})" class="text-xs text-red-600 hover:underline cursor-pointer">Hapus</button></div>`).join('')}
+        </div>
+      `;
+    }
+    async function addCat(e) { e.preventDefault(); await api('/api/categories', { method: 'POST', body: JSON.stringify({ name: document.getElementById('catName').value }) }); renderKategori(); }
+    async function delCat(id) { try { await api(`/api/categories/${id}`, { method: 'DELETE' }); renderKategori(); } catch (err) { toast(err.message, true); } }
+
+    async function renderPembelian() {
+      const [pur, prods, sups] = await Promise.all([api('/api/purchases'), api('/api/products'), api('/api/suppliers')]);
+      document.getElementById('mainContent').innerHTML = `
+        <h1 class="text-xl font-bold">Barang Masuk / Pembelian Stok</h1>
+        <form onsubmit="submitPurchase(event)" class="bg-white p-5 rounded-xl border grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
+          <select id="purSup" class="px-3 py-2 border rounded-lg bg-white">${sups.data.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select>
+          <select id="purProd" class="px-3 py-2 border rounded-lg bg-white">${prods.data.map(p => `<option value="${p.id}">${p.name} (Stok: ${p.stock})</option>`).join('')}</select>
+          <input id="purQty" type="number" min="1" required placeholder="Qty Beli" class="px-3 py-2 border rounded-lg" />
+          <input id="purPrice" type="number" step="100000" min="0" required placeholder="Harga Beli/unit" class="px-3 py-2 border rounded-lg" />
+          <button class="md:col-span-4 py-2 bg-blue-600 text-white rounded-lg font-semibold cursor-pointer">Simpan Pembelian & Tambah Stok</button>
+        </form>
+        <div class="bg-white rounded-xl border overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-100 uppercase border-b"><tr><th class="p-3">No. Pembelian</th><th class="p-3">Tanggal</th><th class="p-3">Pemasok</th><th class="p-3">Total</th></tr></thead>
+            <tbody class="divide-y">${pur.data.map(p => `<tr><td class="p-3 font-mono">${p.invoice_number}</td><td class="p-3">${fmtDate(p.purchase_date)}</td><td class="p-3">${p.supplier_name}</td><td class="p-3 font-bold">${rp(p.total_amount)}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>
+      `;
+    }
+    async function submitPurchase(e) {
+      e.preventDefault();
+      const supSel = document.getElementById('purSup');
+      await api('/api/purchases', {
+        method: 'POST',
+        body: JSON.stringify({
+          supplier_id: supSel.value,
+          supplier_name: supSel.options[supSel.selectedIndex]?.text || 'Pemasok',
+          items: [{ product_id: document.getElementById('purProd').value, quantity: document.getElementById('purQty').value, buy_price: document.getElementById('purPrice').value }]
+        })
+      });
+      toast('Pembelian disimpan & stok bertambah');
+      renderPembelian();
+    }
+
+    async function renderPengeluaran() {
+      const [exp, cats] = await Promise.all([api('/api/expenses'), api('/api/expense-categories')]);
+      document.getElementById('mainContent').innerHTML = `
+        <h1 class="text-xl font-bold">Pengeluaran Operasional Toko</h1>
+        <form onsubmit="submitExpense(event)" class="bg-white p-5 rounded-xl border grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+          <select id="expCat" class="px-3 py-2 border rounded-lg bg-white">${cats.data.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}</select>
+          <input id="expTitle" required placeholder="Deskripsi (cth: Tagihan Listrik)" class="px-3 py-2 border rounded-lg" />
+          <input id="expAmount" type="number" step="100000" min="0" required placeholder="Jumlah Biaya (Rp)" class="px-3 py-2 border rounded-lg" />
+          <button class="md:col-span-3 py-2 bg-rose-600 text-white rounded-lg font-semibold cursor-pointer">Catat Pengeluaran</button>
+        </form>
+        <div class="bg-white rounded-xl border overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-100 uppercase border-b"><tr><th class="p-3">Nomor</th><th class="p-3">Tanggal</th><th class="p-3">Kategori</th><th class="p-3">Deskripsi</th><th class="p-3">Jumlah</th></tr></thead>
+            <tbody class="divide-y">${exp.data.map(x => `<tr><td class="p-3 font-mono">${x.expense_number}</td><td class="p-3">${fmtDate(x.expense_date)}</td><td class="p-3">${x.category_name}</td><td class="p-3">${x.title}</td><td class="p-3 font-bold text-rose-600">${rp(x.amount)}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>
+      `;
+    }
+    async function submitExpense(e) {
+      e.preventDefault();
+      await api('/api/expenses', { method: 'POST', body: JSON.stringify({ category_id: document.getElementById('expCat').value, title: document.getElementById('expTitle').value, amount: document.getElementById('expAmount').value }) });
+      toast('Pengeluaran dicatat');
+      renderPengeluaran();
+    }
+
+    async function renderLaporanOmzet() {
+      const res = await api('/api/reports/omzet');
+      const s = res.summary;
+      document.getElementById('mainContent').innerHTML = `
+        <div class="flex justify-between items-center">
+          <h1 class="text-xl font-bold">Laporan Omzet Bulanan (${res.month})</h1>
+          <button onclick="window.print()" class="no-print px-4 py-2 bg-slate-800 text-white text-xs rounded-lg cursor-pointer">🖨️ Cetak Laporan</button>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="bg-white p-4 rounded-xl border"><p class="text-xs text-slate-500">Omzet Bulan Ini</p><p class="text-xl font-bold text-blue-600">${rp(s.omzet_bulan)}</p></div>
+          <div class="bg-white p-4 rounded-xl border"><p class="text-xs text-slate-500">Total Transaksi</p><p class="text-xl font-bold">${s.total_transaksi}</p></div>
+          <div class="bg-white p-4 rounded-xl border"><p class="text-xs text-slate-500">Barang Terjual</p><p class="text-xl font-bold">${s.jumlah_barang_terjual} unit</p></div>
+          <div class="bg-white p-4 rounded-xl border"><p class="text-xs text-slate-500">Rata-rata Transaksi</p><p class="text-xl font-bold">${rp(s.rata_rata_transaksi)}</p></div>
+        </div>
+        <div class="bg-white p-5 rounded-xl border space-y-2">
+          <h2 class="font-bold text-sm">Produk Paling Laris</h2>
+          ${res.top_products.map(p => `<div class="flex justify-between text-xs p-2 border-b"><span>${p.product_name}</span><b>${p.total_qty} terjual (${rp(p.total_sales)})</b></div>`).join('') || '<p class="text-xs text-slate-400">Belum ada data.</p>'}
+        </div>
+      `;
+    }
+
+    async function renderLaporanKeuangan() {
+      const res = await api('/api/reports/keuangan');
+      const r = res.ringkasan;
+      document.getElementById('mainContent').innerHTML = `
+        <h1 class="text-xl font-bold">Laporan Keuangan & Keuntungan (${res.month})</h1>
+        <div class="bg-white p-6 rounded-xl border space-y-3 text-sm max-w-2xl">
+          <div class="flex justify-between py-2 border-b"><span>Omzet Bersih (Penjualan Sah)</span><b class="text-blue-600">${rp(r.omzet_bersih)}</b></div>
+          <div class="flex justify-between py-2 border-b"><span>Harga Pokok Penjualan (HPP / COGS)</span><b class="text-slate-700">- ${rp(r.hpp_cogs)}</b></div>
+          <div class="flex justify-between py-2 border-b bg-slate-50 px-2 font-bold"><span>Laba Kotor (Omzet - HPP)</span><span class="text-emerald-600">${rp(r.laba_kotor)}</span></div>
+          <div class="flex justify-between py-2 border-b"><span>Pengeluaran Operasional Toko</span><b class="text-rose-600">- ${rp(r.pengeluaran_operasional)}</b></div>
+          <div class="flex justify-between py-3 bg-indigo-50 px-3 rounded-lg font-bold text-base"><span>Estimasi Laba Bersih</span><span class="text-indigo-700">${rp(r.estimasi_laba_bersih)}</span></div>
+          <div class="pt-4 text-xs text-slate-500 space-y-1">
+            <p class="font-semibold text-slate-700">Catatan Arus Kas Terpisah:</p>
+            <p>• Total Pembelian Stok (Menambah Persediaan): <b>${rp(r.pembelian_stok)}</b></p>
+            <p>• Total Arus Kas Keluar (Pembelian Stok + Operasional): <b>${rp(r.total_arus_kas_keluar)}</b></p>
+          </div>
+        </div>
+      `;
+    }
+
+    async function renderRiwayatStok() {
+      const res = await api('/api/stock-movements');
+      document.getElementById('mainContent').innerHTML = `
+        <h1 class="text-xl font-bold">Kartu Stok / Riwayat Perubahan Stok</h1>
+        <div class="bg-white rounded-xl border overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-100 uppercase border-b"><tr><th class="p-3">Waktu</th><th class="p-3">Barang</th><th class="p-3">Jenis</th><th class="p-3">Sebelum</th><th class="p-3">Perubahan</th><th class="p-3">Sesudah</th><th class="p-3">Alasan / Ref</th></tr></thead>
+            <tbody class="divide-y">
+              ${res.data.map(m => `<tr><td class="p-3">${m.created_at}</td><td class="p-3 font-semibold">${m.product_name}</td><td class="p-3">${m.movement_type}</td><td class="p-3">${m.stock_before}</td><td class="p-3 font-bold ${m.quantity_change >= 0 ? 'text-emerald-600' : 'text-red-600'}">${m.quantity_change >= 0 ? '+' : ''}${m.quantity_change}</td><td class="p-3 font-bold">${m.stock_after}</td><td class="p-3">${m.reference_no || ''} ${m.reason || ''}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function renderBahanBaku() {
+      const [prods, cats] = await Promise.all([api('/api/products'), api('/api/categories')]);
+      const isAdmin = currentUser.role === 'admin';
+      const bahanCat = cats.data.find(c => c.name.toLowerCase().includes('bahan baku') || c.name.toLowerCase().includes('biji kopi'));
+      const list = prods.data.filter(p => bahanCat ? p.category_id === bahanCat.id : p.category_name.toLowerCase().includes('bahan'));
+      const badge = (s) => s === 'habis' ? 'bg-red-100 text-red-700' : s === 'menipis' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700';
+
+      document.getElementById('mainContent').innerHTML = `
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <h1 class="text-xl font-bold">Bahan Baku Pembuatan Kopi</h1>
+            <p class="text-xs text-slate-500">Pantau stok biji kopi, susu, sirup, dan bahan baku harian</p>
+          </div>
+          ${isAdmin ? `<button onclick="window._cats = ${JSON.stringify(cats.data).replace(/"/g, '&quot;')}; showAddProductModal();" class="px-4 py-2 bg-amber-700 hover:bg-amber-800 text-white text-sm rounded-lg font-medium cursor-pointer">+ Tambah Bahan Baku</button>` : ''}
+        </div>
+        <div class="bg-white rounded-xl border overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-100 text-slate-600 uppercase border-b">
+              <tr>
+                <th class="p-3">SKU</th><th class="p-3">Nama Bahan Baku</th><th class="p-3">Satuan</th>
+                <th class="p-3">Harga Beli</th><th class="p-3">Stok Tersedia</th><th class="p-3">Min. Stok</th>
+                <th class="p-3">Nilai Persediaan</th><th class="p-3">Status</th>
+                ${isAdmin ? '<th class="p-3 text-right">Aksi</th>' : ''}
+              </tr>
+            </thead>
+            <tbody class="divide-y">
+              ${list.map(p => `
+                <tr class="hover:bg-slate-50">
+                  <td class="p-3 font-mono">${p.sku}</td>
+                  <td class="p-3 font-semibold">${p.name}</td>
+                  <td class="p-3">${p.unit}</td>
+                  <td class="p-3">${rp(p.buy_price)}</td>
+                  <td class="p-3 font-bold">${p.stock} ${p.unit}</td>
+                  <td class="p-3">${p.min_stock} ${p.unit}</td>
+                  <td class="p-3">${rp(p.inventory_value)}</td>
+                  <td class="p-3"><span class="px-2 py-0.5 rounded-full font-semibold ${badge(p.stock_status)}">${p.stock_status}</span></td>
+                  ${isAdmin ? `<td class="p-3 text-right space-x-2">
+                    <button onclick="adjustStockPrompt(${p.id}, '${p.name}', ${p.stock})" class="text-blue-600 hover:underline cursor-pointer">Sesuaikan Stok</button>
+                  </td>` : ''}
+                </tr>
+              `).join('') || '<tr><td colspan="9" class="p-6 text-center text-slate-400">Belum ada bahan baku.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function renderPemasok() {
+      const res = await api('/api/suppliers');
+      window._suppliers = res.data;
+      document.getElementById('mainContent').innerHTML = `
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <h1 class="text-xl font-bold">Data Pemasok / Supplier</h1>
+          <button onclick="showSupplierModal()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-lg font-medium cursor-pointer">+ Tambah Pemasok</button>
+        </div>
+        <div class="bg-white rounded-xl border divide-y">
+          ${res.data.map(s => `
+            <div class="p-4 flex flex-wrap justify-between items-center gap-3 text-sm">
+              <div>
+                <p class="font-bold text-slate-900">${s.name}</p>
+                <p class="text-xs text-slate-500">${s.phone || '-'} • ${s.address || '-'} ${s.email ? '• ' + s.email : ''}</p>
+                ${s.notes ? `<p class="text-xs text-slate-400 italic mt-0.5">${s.notes}</p>` : ''}
+              </div>
+              <div class="flex gap-3 text-xs">
+                <button onclick="showSupplierModal(${s.id})" class="text-blue-600 hover:underline font-semibold cursor-pointer">Edit</button>
+                <button onclick="archiveSupplier(${s.id})" class="text-red-600 hover:underline cursor-pointer">Arsip</button>
+              </div>
+            </div>
+          `).join('') || '<p class="p-6 text-center text-slate-400 text-sm">Belum ada data pemasok.</p>'}
+        </div>
+      `;
+    }
+
+    function showSupplierModal(id = null) {
+      const s = id ? (window._suppliers || []).find(x => x.id === id) : null;
+      openModal(`
+        <h3 class="text-lg font-bold">${s ? 'Edit Data Pemasok' : 'Tambah Pemasok Baru'}</h3>
+        <form onsubmit="submitSupplier(event, ${id || 'null'})" class="space-y-3 text-sm">
+          <div><label class="text-xs font-semibold text-slate-600">Nama Pemasok</label><input id="supName" required value="${s ? s.name : ''}" class="w-full px-3 py-2 border rounded-lg" /></div>
+          <div><label class="text-xs font-semibold text-slate-600">Nomor Telepon</label><input id="supPhone" value="${s ? (s.phone || '') : ''}" class="w-full px-3 py-2 border rounded-lg" /></div>
+          <div><label class="text-xs font-semibold text-slate-600">Alamat</label><input id="supAddr" value="${s ? (s.address || '') : ''}" class="w-full px-3 py-2 border rounded-lg" /></div>
+          <div><label class="text-xs font-semibold text-slate-600">Email (Opsional)</label><input id="supEmail" type="email" value="${s ? (s.email || '') : ''}" class="w-full px-3 py-2 border rounded-lg" /></div>
+          <div><label class="text-xs font-semibold text-slate-600">Catatan</label><input id="supNotes" value="${s ? (s.notes || '') : ''}" class="w-full px-3 py-2 border rounded-lg" /></div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 border rounded-lg cursor-pointer">Batal</button>
+            <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg cursor-pointer">Simpan</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function submitSupplier(e, id) {
+      e.preventDefault();
+      try {
+        await api(id ? `/api/suppliers/${id}` : '/api/suppliers', {
+          method: id ? 'PUT' : 'POST',
+          body: JSON.stringify({
+            name: document.getElementById('supName').value,
+            phone: document.getElementById('supPhone').value,
+            address: document.getElementById('supAddr').value,
+            email: document.getElementById('supEmail').value,
+            notes: document.getElementById('supNotes').value,
+          })
+        });
+        toast(id ? 'Data pemasok diperbarui' : 'Pemasok ditambahkan');
+        closeModal();
+        renderPemasok();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function archiveSupplier(id) {
+      if (!confirm('Arsipkan pemasok ini?')) return;
+      await api(`/api/suppliers/${id}/archive`, { method: 'PATCH' });
+      toast('Pemasok diarsipkan');
+      renderPemasok();
+    }
+
+    async function renderPengguna() {
+      const res = await api('/api/users');
+      document.getElementById('mainContent').innerHTML = `
+        <h1 class="text-xl font-bold">Manajemen Pengguna</h1>
+        <div class="bg-white rounded-xl border divide-y">
+          ${res.data.map(u => `<div class="p-4 flex justify-between text-sm"><div><b>${u.name}</b> (${u.username})</div><span class="px-2 py-0.5 rounded bg-blue-100 text-blue-700 text-xs uppercase font-bold">${u.role}</span></div>`).join('')}
+        </div>
+      `;
+    }
+
+    async function renderPengaturan() {
+      const res = await api('/api/settings');
+      const s = res.data;
+      document.getElementById('mainContent').innerHTML = `
+        <h1 class="text-xl font-bold">Pengaturan Toko & Backup</h1>
+        <form onsubmit="saveSettings(event)" class="bg-white p-6 rounded-xl border space-y-3 max-w-xl text-sm">
+          <div><label class="text-xs font-semibold">Nama Toko</label><input id="setNama" value="${s.store_name || ''}" class="w-full px-3 py-2 border rounded-lg" /></div>
+          <div><label class="text-xs font-semibold">Alamat Toko</label><input id="setAlamat" value="${s.store_address || ''}" class="w-full px-3 py-2 border rounded-lg" /></div>
+          <div><label class="text-xs font-semibold">Nomor Telepon</label><input id="setTelp" value="${s.store_phone || ''}" class="w-full px-3 py-2 border rounded-lg" /></div>
+          <div class="flex gap-3 pt-2">
+            <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg cursor-pointer">Simpan Pengaturan</button>
+            <a href="/api/backup" class="px-4 py-2 bg-slate-800 text-white rounded-lg">💾 Backup Database (.db)</a>
+          </div>
+        </form>
+      `;
+    }
+    async function saveSettings(e) {
+      e.preventDefault();
+      await api('/api/settings', { method: 'PUT', body: JSON.stringify({ store_name: document.getElementById('setNama').value, store_address: document.getElementById('setAlamat').value, store_phone: document.getElementById('setTelp').value }) });
+      toast('Pengaturan disimpan');
+    }
+
+    // Boot
+    api('/api/auth/me').then(r => { currentUser = r.user; showApp(); }).catch(() => showLogin());
+  </script>
+</body>
+</html>
